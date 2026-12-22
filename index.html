@@ -600,6 +600,7 @@ $('tabs').hidden=false;
 // 이름 고정: 직원은 본인만, HR은 본인과 테스트 계정만 선택 가능
 for(const id of ['swho','prw']){const el=$(id);for(const o of [...el.querySelectorAll('option')])if(o.value&&!(o.value===ME||(isHR()&&TEST(o.value))))o.remove();
 for(const g of [...el.querySelectorAll('optgroup')])if(!g.children.length)g.remove();if(ME)el.value=ME;el.disabled=!isHR()}
+if(!isHR())for(const id of ['swho','prw']){const lb=document.querySelector(`label[for="${id}"]`);if(lb)lb.textContent='응답자'}
 route();showMsg('불러오는 중…');
 try{await loadAll();showMsg('');peerDone()}catch(e){showMsg(e&&e.code==='nolist'?(isHR()?'저장 목록이 아직 없습니다. [HR 관리]에서 저장 목록을 만들어 주세요.':'평가가 아직 열리지 않았습니다. HR 담당자에게 문의해 주세요.'):errMsg(e).replace('저장하지 못했습니다','불러오지 못했습니다'))}};
 
