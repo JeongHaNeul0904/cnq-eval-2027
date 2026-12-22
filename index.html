@@ -458,7 +458,7 @@ const siteId=async()=>{if(SITE)return SITE;const u=new URL(CF0.siteUrl);const p=
 const findLists=async()=>{const sid=await siteId();const j=await G(`/sites/${sid}/lists?$select=id,displayName&$top=999`);for(const l of j.value)for(const [k,v] of Object.entries(LN))if(l.displayName===v)LID[k]=l.id};
 const listId=async n=>{if(!LID[n])await findLists();if(!LID[n]){const e=new Error('목록 없음');e.code='nolist';throw e}return LID[n]};
 const rowsOf=async n=>{const sid=await siteId(),lid=await listId(n);let u=`/sites/${sid}/lists/${lid}/items?expand=fields(select=Title,Data)&$top=500`;const out=[];
-while(u){const j=await G(u);for(const it of j.value){let d=null;try{d=JSON.parse(it.fields.Data||'null')}catch(e){}out.push({id:it.id,key:it.fields.Title||'',d})}u=j['@odata.nextLink']||''}return out};
+while(u){const j=await G(u);for(const it of j.value){let d=null;try{d=JSON.parse(it.fields.Data||'null')}catch(e){}const cu=(it.createdBy&&it.createdBy.user)||{};out.push({id:it.id,key:it.fields.Title||'',d,by:{name:cu.displayName||'',email:lc(cu.email)}})}u=j['@odata.nextLink']||''}return out};
 const putRow=async(n,key,d,id)=>{const sid=await siteId(),lid=await listId(n),data=JSON.stringify(d);
 return id?G(`/sites/${sid}/lists/${lid}/items/${id}/fields`,{method:'PATCH',body:JSON.stringify({Data:data})}):G(`/sites/${sid}/lists/${lid}/items`,{method:'POST',body:JSON.stringify({fields:{Title:key,Data:data}})})};
 const delRow=async(n,id)=>{const sid=await siteId(),lid=await listId(n);return G(`/sites/${sid}/lists/${lid}/items/${id}`,{method:'DELETE'})};
@@ -474,15 +474,21 @@ const errMsg=e=>e&&e.code==='nolist'?'저장 목록이 아직 준비되지 않�
 const okLv=(a,min)=>Array.isArray(a)&&a.length===5&&a.every(v=>Number.isInteger(v)&&v>=min&&v<=4);
 const okSc=a=>Array.isArray(a)&&a.length===5&&a.every(v=>Number.isInteger(v)&&v>=1&&v<=5);
 const SFILES={},SAT={},RID={};let SUMM={};const SUMT={};
+const earliest=arr=>{const m={};for(const r of arr){if(!r.d)continue;const o=m[r.key];if(!o||(r.d.at||0)<(o.d.at||0))m[r.key]=r}return Object.values(m)};
+const authorKey=by=>{const al=CF0.alias||{};const nm=al[by.email]||by.name||'';return Object.keys(S).find(k=>S[k].p.replace(/\s/g,'')===String(nm).replace(/\s/g,''))||''};
+const okAuthor=(k,by)=>!by||(!by.name&&!by.email)?true:authorKey(by)===k||(TEST(k)&&by.email===lc(CF0.hrEmail));
+let BAD=[];
 const latest=arr=>{const m={};for(const r of arr){if(!r.d)continue;const o=m[r.key];if(!o||(r.d.at||0)>(o.d.at||0))m[r.key]=r}return Object.values(m)};
 const parseSum=(t,files)=>{const sec=[];let tot='';for(const ln of String(t||'').split('\n')){const v=ln.trim();if(!v)continue;if(/^총점/.test(v)){tot=v;continue}
 if(/^[■#]/.test(v)){sec.push([v.replace(/^[■#\s]+/,''),[]]);continue}if(!sec.length)sec.push(['요약',[]]);sec[sec.length-1][1].push(v.replace(/^[-•·]\s*/,''))}
 return {files:files||[],sec,tot}};
 const loadAll=async()=>{
 const [a,b]=await Promise.all([rowsOf('self'),rowsOf('peer')]);
-for(const x in SELF)delete SELF[x];PEER.length=0;for(const x in RID)delete RID[x];
-for(const r of latest(a)){const k=r.key.split('|')[1];if(S[k]&&okLv(r.d.lv,1)){SELF[k]=r.d.lv;SFILES[k]=r.d.f||[];SAT[k]=r.d.at;RID[r.key]=r.id}}
-for(const r of latest(b)){const [,rk,ek]=r.key.split('|');if(S[rk]&&S[ek]&&okLv(r.d.lv,0)&&okSc(r.d.s)){PEER.push({r:S[rk].p,rk,e:ek,f:r.d.f||'',lv:r.d.lv,ev:r.d.ev||'',s:r.d.s,t:r.d.t||[],c:r.d.c||'',at:r.d.at||0});RID[r.key]=r.id}}
+for(const x in SELF)delete SELF[x];PEER.length=0;for(const x in RID)delete RID[x];BAD=[];
+const aOk=a.filter(r=>{const k=r.key.split('|')[1];if(S[k]&&!okAuthor(k,r.by)){BAD.push(`자기평가 ${S[k].p} ← 작성자 ${r.by.name||r.by.email}`);return false}return true});
+const bOk=b.filter(r=>{const rk=r.key.split('|')[1];if(S[rk]&&!okAuthor(rk,r.by)){BAD.push(`동료평가 ${S[rk].p} 명의 ← 작성자 ${r.by.name||r.by.email}`);return false}return true});
+for(const r of earliest(aOk)){const k=r.key.split('|')[1];if(S[k]&&okLv(r.d.lv,1)){SELF[k]=r.d.lv;SFILES[k]=r.d.f||[];SAT[k]=r.d.at;RID[r.key]=r.id}}
+for(const r of earliest(bOk)){const [,rk,ek]=r.key.split('|');if(S[rk]&&S[ek]&&okLv(r.d.lv,0)&&okSc(r.d.s)){PEER.push({r:S[rk].p,rk,e:ek,f:r.d.f||'',lv:r.d.lv,ev:r.d.ev||'',s:r.d.s,t:r.d.t||[],c:r.d.c||'',at:r.d.at||0});RID[r.key]=r.id}}
 if(isAdm()){const [c,m]=await Promise.all([rowsOf('ceo'),rowsOf('summ')]);
 for(const x in CEOE)delete CEOE[x];SUMM={};
 for(const r of latest(c)){const k=r.key.split('|')[1];if(S[k]){CEOE[k]={pg:r.d.pg,op:r.d.op||'',fix:{...(r.d.fix||{})}};RID[r.key]=r.id}}
@@ -549,7 +555,7 @@ catch(e){$('pe2').textContent=errMsg(e)}
 finally{b.disabled=false;$('pb2').disabled=false;b.textContent='제출'}};
 $('pre').onclick=()=>{$('pwho').value='';$('pev').value='';$('pq6').value='';freq='';for(const x of $('freq').children)x.setAttribute('aria-pressed','false');pgo(1)};
 /* HR 관리 */
-const drawAdmin=()=>{$('ast').innerHTML=`<table class="stack"><thead><tr><th>이름</th><th>자기평가</th><th>동료평가 작성</th><th>받은 동료평가</th><th>대표자평가</th></tr></thead><tbody>${Object.entries(S).map(([k,v])=>`<tr><td>${esc(v.p)}</td><td>${SELF[k]?`○ ${esc(dmy(SAT[k]))} <button type="button" class="btn sm2" data-del="self|${k}">삭제</button>`:'×'}</td><td>${PEER.filter(x=>x.rk===k).length}명${PEER.some(x=>x.rk===k)?` <button type="button" class="btn sm2" data-pv="${k}">보기</button>`:''}</td><td>${PEER.filter(x=>x.e===k).length}건</td><td>${CEOE[k]?'○':'×'}</td></tr>`).join('')}</tbody></table><div id="apv"></div>`};
+const drawAdmin=()=>{$('ast').innerHTML=`<table class="stack"><thead><tr><th>이름</th><th>자기평가</th><th>동료평가 작성</th><th>받은 동료평가</th><th>대표자평가</th></tr></thead><tbody>${Object.entries(S).map(([k,v])=>`<tr><td>${esc(v.p)}</td><td>${SELF[k]?`○ ${esc(dmy(SAT[k]))} <button type="button" class="btn sm2" data-del="self|${k}">삭제</button>`:'×'}</td><td>${PEER.filter(x=>x.rk===k).length}명${PEER.some(x=>x.rk===k)?` <button type="button" class="btn sm2" data-pv="${k}">보기</button>`:''}</td><td>${PEER.filter(x=>x.e===k).length}건</td><td>${CEOE[k]?'○':'×'}</td></tr>`).join('')}</tbody></table><div id="apv"></div>${BAD.length?`<div class="err" style="margin-top:12px">작성자와 이름이 맞지 않아 집계에서 제외한 응답 ${BAD.length}건:<br>${BAD.map(esc).join('<br>')}</div>`:''}`};
 $('ast').addEventListener('click',async e=>{const d=e.target.closest('button[data-del]'),v=e.target.closest('button[data-pv]');
 if(v){const k=v.dataset.pv;$('apv').innerHTML=`<p class="s" style="margin:14px 0 4px"><b>${esc(S[k].p)}</b>님이 작성한 동료평가</p><table><tbody>${PEER.filter(x=>x.rk===k).map(x=>`<tr><td>→ ${esc(S[x.e].p)}</td><td>${esc(dmy(x.at))}</td><td><button type="button" class="btn sm2" data-del="peer|${k}|${x.e}">삭제</button></td></tr>`).join('')}</tbody></table>`;return}
 if(!d)return;const key=d.dataset.del,id=RID[key];if(!id)return;
