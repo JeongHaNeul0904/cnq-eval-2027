@@ -8,9 +8,11 @@ window.CNQ_CONFIG = {
   siteUrl: "https://cnqkoreacom.sharepoint.com/sites/eval2027",
 
   // HR·대표이사 계정 (대표자평가·종합평가표·HR 관리 화면 권한, 성과 파일 공유 대상)
-  hrEmail: "hnjeong@cnqmedical.com",
+  hrEmails: ["hnjeong@cnqmedical.com", "jsky36@cnqmedical.com"],
   ceoEmail: "jmlee@cnqmedical.com",
 
   // 로그인 계정의 표시 이름이 평가 명단 이름과 다를 때만 적습니다. 예: "abc@cnqmedical.com": "김승현"
-  alias: {}
+  alias: {
+    "jsky36@cnqmedical.com": "정하늘"
+  }
 };

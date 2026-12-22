@@ -441,7 +441,8 @@ const stepper=(pre,bar)=>n=>{for(const i of [1,2,3])$(pre+i).classList.toggle('o
 const CF0=window.CNQ_CONFIG||{};
 const lc=v=>String(v||'').trim().toLowerCase();
 let ME_EMAIL='',ME='',MSAL=null,ACC=null;
-const isHR=()=>!!ME_EMAIL&&ME_EMAIL===lc(CF0.hrEmail),isCEO=()=>!!ME_EMAIL&&ME_EMAIL===lc(CF0.ceoEmail),isAdm=()=>isHR()||isCEO();
+const HRS=[].concat(CF0.hrEmails||[],CF0.hrEmail||[]).map(lc).filter(Boolean);
+const isHR=()=>!!ME_EMAIL&&HRS.includes(ME_EMAIL),isCEO=()=>!!ME_EMAIL&&ME_EMAIL===lc(CF0.ceoEmail),isAdm=()=>isHR()||isCEO();
 const SCOPES=['User.Read','Sites.ReadWrite.All','Files.ReadWrite'];
 const token=async extra=>{const scopes=extra?[...SCOPES,...extra]:SCOPES;
 try{return (await MSAL.acquireTokenSilent({scopes,account:ACC})).accessToken}
@@ -466,7 +467,7 @@ const upFile=async(f,who)=>{const nm=(who+'_'+f.name).replace(/[\\/:*?"<>|#%]/g,
 if(f.size<=4*1024*1024)item=await G(p+':/content',{method:'PUT',body:f});
 else{const ss=await G(p+':/createUploadSession',{method:'POST',body:JSON.stringify({item:{'@microsoft.graph.conflictBehavior':'replace'}})});const CH=5*1024*1024;
 for(let o=0;o<f.size;o+=CH){const e=Math.min(o+CH,f.size);const r=await fetch(ss.uploadUrl,{method:'PUT',headers:{'Content-Range':`bytes ${o}-${e-1}/${f.size}`},body:f.slice(o,e)});if(!r.ok)throw new Error('파일 업로드 실패');if(e===f.size)item=await r.json()}}
-const rc=[CF0.hrEmail,CF0.ceoEmail].filter(x=>x&&lc(x)!==ME_EMAIL).map(email=>({email}));
+const rc=[...HRS,lc(CF0.ceoEmail)].filter(x=>x&&x!==ME_EMAIL).map(email=>({email}));
 if(rc.length)await G(`/me/drive/items/${item.id}/invite`,{method:'POST',body:JSON.stringify({recipients:rc,roles:['read'],requireSignIn:true,sendInvitation:false})});
 return {name:f.name,url:item.webUrl}};
 const errMsg=e=>e&&e.code==='nolist'?'저장 목록이 아직 준비되지 않았습니다. HR 담당자에게 문의해 주세요.':e&&e.status===403?'권한이 없습니다. HR 담당자에게 문의해 주세요.':e&&e.status===401?'로그인이 만료되었습니다. 새로고침 후 다시 시도해 주세요.':'저장하지 못했습니다. 잠시 후 다시 시도해 주세요. ('+((e&&e.message)||'')+')';
@@ -476,7 +477,7 @@ const okSc=a=>Array.isArray(a)&&a.length===5&&a.every(v=>Number.isInteger(v)&&v>
 const SFILES={},SAT={},RID={};let SUMM={};const SUMT={};
 const earliest=arr=>{const m={};for(const r of arr){if(!r.d)continue;const o=m[r.key];if(!o||(r.d.at||0)<(o.d.at||0))m[r.key]=r}return Object.values(m)};
 const authorKey=by=>{const al=CF0.alias||{};const nm=al[by.email]||by.name||'';return Object.keys(S).find(k=>S[k].p.replace(/\s/g,'')===String(nm).replace(/\s/g,''))||''};
-const okAuthor=(k,by)=>!by||(!by.name&&!by.email)?true:authorKey(by)===k||(TEST(k)&&by.email===lc(CF0.hrEmail));
+const okAuthor=(k,by)=>!by||(!by.name&&!by.email)?true:authorKey(by)===k||(TEST(k)&&HRS.includes(by.email));
 let BAD=[];
 const latest=arr=>{const m={};for(const r of arr){if(!r.d)continue;const o=m[r.key];if(!o||(r.d.at||0)>(o.d.at||0))m[r.key]=r}return Object.values(m)};
 const parseSum=(t,files)=>{const sec=[];let tot='';for(const ln of String(t||'').split('\n')){const v=ln.trim();if(!v)continue;if(/^총점/.test(v)){tot=v;continue}
