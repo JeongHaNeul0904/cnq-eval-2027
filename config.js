@@ -5,7 +5,7 @@ window.CNQ_CONFIG = {
   clientId: "17371fb7-9d65-4101-967c-328a8192688a",   // 애플리케이션(클라이언트) ID
 
   // 평가 데이터를 저장할 SharePoint 사이트 주소 (예: https://cnqmedical.sharepoint.com/sites/HR)
-  siteUrl: "https://cnqkoreacom.sharepoint.com/sites/CQMEDICALHR2-657",
+  siteUrl: "https://cnqkoreacom.sharepoint.com/sites/eval2027",
 
   // HR·대표이사 계정 (대표자평가·종합평가표·HR 관리 화면 권한, 성과 파일 공유 대상)
   hrEmail: "hnjeong@cnqmedical.com",
