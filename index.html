@@ -238,7 +238,7 @@ details.pad summary{cursor:pointer;font-weight:700;font-size:19px;min-height:44p
 <label class="f" for="pwho" style="margin-top:18px">평가할 동료를 선택하세요</label>
 <select id="pwho"><option value="">선택</option></select>
 <div class="err" id="pe1"></div>
-<p class="pv"><b>응답자 정보 안내</b> 로그인한 계정으로 응답자가 기록되며, 응답자 정보와 평가 결과는 HR 담당자와 대표이사만 열람합니다. 다른 직원에게는 공개하지 않습니다. 같은 동료는 1회만 평가할 수 있습니다.</p>
+<p class="pv"><b>제출 안내</b> 같은 동료는 1회만 평가할 수 있으며, 제출 후에는 수정할 수 없습니다.</p>
 <div class="nav"><span></span><button class="btn p" id="pn1">다음</button></div>
 </div>
 <div class="step" id="ps2">
@@ -529,7 +529,7 @@ if(!freq){$('pe1').textContent='함께 일하는 빈도를 선택해 주세요.'
 if(freq==='거의 없음'){$('pdh').textContent='평가 대상에서 제외되었습니다';$('pdl').textContent='함께 일한 경험이 거의 없는 동료는 평가하지 않습니다. 다른 동료가 있으면 이어서 진행해 주세요.';peerDone();pgo(3);return}
 if(!k){$('pe1').textContent='평가할 동료를 선택해 주세요.';return}
 if(k===rw){$('pe1').textContent='본인은 동료평가 대상이 아닙니다. 다른 동료를 선택해 주세요.';return}
-if(PEER.some(x=>x.rk===rw&&x.e===k)){$('pe1').textContent=`${S[k].p}님은 이미 평가했습니다. 같은 동료는 1회만 평가할 수 있습니다.`;return}
+if(PEER.some(x=>x.rk===rw&&x.e===k)){$('pe1').textContent=`${S[k].p}님은 이미 평가했습니다. 같은 동료는 1회만 평가할 수 있으며, 제출 후에는 수정할 수 없습니다.`;return}
 $('pe1').textContent='';pCur=k;for(const x in pAns)delete pAns[x];for(const x in pSc)delete pSc[x];
 $('pt2').textContent=S[k].p+' · '+S[k].n+' 직무';
 $('pqs').innerHTML=items(k).map((it,i)=>opsHtml('p',i,it,true)).join('');
@@ -540,7 +540,7 @@ $('pn2').onclick=async()=>{const l1=5-Object.keys(pAns).length,l2=5-Object.keys(
 if(l1>0||l2>0){$('pe2').textContent=`응답하지 않은 문항이 ${l1+l2}개 있습니다.`;return}
 const rk=$('prw').value,b=$('pn2');b.disabled=true;$('pb2').disabled=true;$('pe2').textContent='';
 try{b.textContent='저장 중…';await loadAll();
-if(PEER.some(x=>x.rk===rk&&x.e===pCur)){$('pe2').textContent='이미 평가한 동료입니다. 같은 동료는 1회만 평가할 수 있습니다.';return}
+if(PEER.some(x=>x.rk===rk&&x.e===pCur)){$('pe2').textContent='이미 평가한 동료입니다. 같은 동료는 1회만 평가할 수 있으며, 제출 후에는 수정할 수 없습니다.';return}
 const d={f:freq,lv:[0,1,2,3,4].map(i=>pAns[i]),ev:$('pev').value.trim(),s:[0,1,2,3,4].map(i=>pSc[i]),t:[0,1,2,3,4].map(i=>$('ptx'+i).value.trim()),c:$('pq6').value.trim(),at:Date.now()};
 const key='peer|'+rk+'|'+pCur,it=await putRow('peer',key,d);if(it&&it.id)RID[key]=it.id;
 PEER.push({r:S[rk].p,rk,e:pCur,...d});sel=pCur;render();
