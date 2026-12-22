@@ -212,7 +212,7 @@ details.pad summary{cursor:pointer;font-weight:700;font-size:19px;min-height:44p
 <p>올해 본인의 성과를 최대 5장 이내로 정리한 파일을 제출하세요.</p>
 <label class="up" for="sfile"><input type="file" id="sfile" multiple accept=".pdf,.ppt,.pptx,.jpg,.jpeg,.png,application/pdf,application/vnd.ms-powerpoint,application/vnd.openxmlformats-officedocument.presentationml.presentation,image/jpeg,image/png"><b>파일 선택</b><br><span style="font-size:14px">PDF, PowerPoint(.ppt, .pptx), 이미지(.jpg, .png) 파일만 제출할 수 있습니다.</span></label>
 <ul class="fls" id="sfl"></ul>
-<p class="s" style="margin:10px 0 0">제출한 파일은 본인 OneDrive의 "2027 종합평가" 폴더에 저장되고 HR 담당자와 대표이사에게만 공유됩니다. 제출한 파일은 AI가 읽어 주제별 성과를 A4 1장으로 정리하며, 정리본은 대표자평가에서 참고자료로 쓰입니다.</p></div>
+<p class="s" style="margin:10px 0 0">제출한 파일은 평가 전용 문서함에 저장되며 HR 담당자와 대표이사만 열람할 수 있습니다. 제출한 파일은 AI가 읽어 주제별 성과를 A4 1장으로 정리하며, 정리본은 대표자평가에서 참고자료로 쓰입니다.</p></div>
 <div class="err" id="se2"></div>
 <div class="nav"><button class="btn" id="sb2">이전</button><button class="btn p" id="sn2">제출</button></div>
 </div>
@@ -443,7 +443,7 @@ const lc=v=>String(v||'').trim().toLowerCase();
 let ME_EMAIL='',ME='',MSAL=null,ACC=null;
 const HRS=[].concat(CF0.hrEmails||[],CF0.hrEmail||[]).map(lc).filter(Boolean);
 const isHR=()=>!!ME_EMAIL&&HRS.includes(ME_EMAIL),isCEO=()=>!!ME_EMAIL&&ME_EMAIL===lc(CF0.ceoEmail),isAdm=()=>isHR()||isCEO();
-const SCOPES=['User.Read','Sites.ReadWrite.All','Files.ReadWrite'];
+const SCOPES=['User.Read','Sites.ReadWrite.All'];
 const token=async extra=>{const scopes=extra?[...SCOPES,...extra]:SCOPES;
 try{return (await MSAL.acquireTokenSilent({scopes,account:ACC})).accessToken}
 catch(e){await MSAL.acquireTokenRedirect({scopes,account:ACC});throw e}};
@@ -463,13 +463,13 @@ while(u){const j=await G(u);for(const it of j.value){let d=null;try{d=JSON.parse
 const putRow=async(n,key,d,id)=>{const sid=await siteId(),lid=await listId(n),data=JSON.stringify(d);
 return id?G(`/sites/${sid}/lists/${lid}/items/${id}/fields`,{method:'PATCH',body:JSON.stringify({Data:data})}):G(`/sites/${sid}/lists/${lid}/items`,{method:'POST',body:JSON.stringify({fields:{Title:key,Data:data}})})};
 const delRow=async(n,id)=>{const sid=await siteId(),lid=await listId(n);return G(`/sites/${sid}/lists/${lid}/items/${id}`,{method:'DELETE'})};
-const upFile=async(f,who)=>{const nm=(who+'_'+f.name).replace(/[\\/:*?"<>|#%]/g,'_');const p=`/me/drive/root:/2027 종합평가/${encodeURIComponent(nm)}`;let item;
-if(f.size<=4*1024*1024)item=await G(p+':/content',{method:'PUT',body:f});
-else{const ss=await G(p+':/createUploadSession',{method:'POST',body:JSON.stringify({item:{'@microsoft.graph.conflictBehavior':'replace'}})});const CH=5*1024*1024;
+let DRV='';
+const driveId=async()=>{if(DRV)return DRV;const sid=await siteId();const j=await G(`/sites/${sid}/lists/${CF0.fileLibraryId}/drive?$select=id`);return DRV=j.id};
+const upFile=async(f,who)=>{const did=await driveId();const nm=f.name.replace(/[\\/:*?"<>|#%]/g,'_');const p=`/drives/${did}/root:/${encodeURIComponent(who)}/${encodeURIComponent(nm)}`;let item;
+if(f.size<=4*1024*1024)item=await G(p+':/content?@microsoft.graph.conflictBehavior=rename',{method:'PUT',body:f});
+else{const ss=await G(p+':/createUploadSession',{method:'POST',body:JSON.stringify({item:{'@microsoft.graph.conflictBehavior':'rename'}})});const CH=5*1024*1024;
 for(let o=0;o<f.size;o+=CH){const e=Math.min(o+CH,f.size);const r=await fetch(ss.uploadUrl,{method:'PUT',headers:{'Content-Range':`bytes ${o}-${e-1}/${f.size}`},body:f.slice(o,e)});if(!r.ok)throw new Error('파일 업로드 실패');if(e===f.size)item=await r.json()}}
-const rc=[...HRS,lc(CF0.ceoEmail)].filter(x=>x&&x!==ME_EMAIL).map(email=>({email}));
-if(rc.length)await G(`/me/drive/items/${item.id}/invite`,{method:'POST',body:JSON.stringify({recipients:rc,roles:['read'],requireSignIn:true,sendInvitation:false})});
-return {name:f.name,url:item.webUrl}};
+return {name:item.name||f.name,url:item.webUrl}};
 const errMsg=e=>e&&e.code==='nolist'?'저장 목록이 아직 준비되지 않았습니다. HR 담당자에게 문의해 주세요.':e&&e.status===403?'권한이 없습니다. HR 담당자에게 문의해 주세요.':e&&e.status===401?'로그인이 만료되었습니다. 새로고침 후 다시 시도해 주세요.':'저장하지 못했습니다. 잠시 후 다시 시도해 주세요. ('+((e&&e.message)||'')+')';
 /* 데이터 */
 const okLv=(a,min)=>Array.isArray(a)&&a.length===5&&a.every(v=>Number.isInteger(v)&&v>=min&&v<=4);

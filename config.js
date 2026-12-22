@@ -6,6 +6,8 @@ window.CNQ_CONFIG = {
 
   // 평가 데이터를 저장할 SharePoint 사이트 주소 (예: https://cnqmedical.sharepoint.com/sites/HR)
   siteUrl: "https://cnqkoreacom.sharepoint.com/sites/eval2027",
+  // 성과 자료 문서함(평가_성과자료) ID
+  fileLibraryId: "0559444a-2aba-4f07-b476-091fca93fdf3",
 
   // HR·대표이사 계정 (대표자평가·종합평가표·HR 관리 화면 권한, 성과 파일 공유 대상)
   hrEmails: ["hnjeong@cnqmedical.com", "jsky36@cnqmedical.com"],
