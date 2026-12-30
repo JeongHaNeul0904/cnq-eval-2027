@@ -456,7 +456,12 @@ const t=await token(extra),raw=opt.body instanceof Blob;
 const r=await fetch(path.startsWith('https://')?path:'https://graph.microsoft.com/v1.0'+path,{...opt,headers:{Authorization:'Bearer '+t,...(opt.body&&!raw?{'Content-Type':'application/json'}:{}),...(opt.headers||{})}});
 if(r.status===204)return null;const j=await r.json().catch(()=>null);
 if(!r.ok){const e=new Error((j&&j.error&&j.error.message)||('HTTP '+r.status));e.status=r.status;throw e}return j};
-const LN={self:'평가_자기',peer:'평가_동료',ceo:'평가_대표',summ:'평가_요약'};
+const LN={self:'평가_자기',peer:'평가_동료',ceo:'평가_대표',summ:'평가_요약',peerH:'평가_동료_HR',ceoH:'평가_대표_HR'};
+/* HR 담당자 본인 평가: 별도 목록(HR 계정 권한 없음)에 저장, HR 화면에서 숨김 */
+const HK=()=>Object.keys(S).find(k=>S[k].p===(CF0.hrSelf||''))||'';
+const HIDE=k=>!!k&&k===HK()&&isHR()&&!isCEO();
+const lnOf=key=>{const p=key.split('|');return p[0]==='peer'&&p[2]===HK()?'peerH':p[0]==='ceo'&&p[1]===HK()?'ceoH':p[0]};
+const opt=async f=>{try{return await f()}catch(e){if(e&&(e.code==='nolist'||e.status===403||e.status===404))return [];throw e}};
 let SITE='';const LID={};
 const siteId=async()=>{if(SITE)return SITE;const u=new URL(CF0.siteUrl);const p=u.pathname.replace(/\/+$/,'');const j=await G(`/sites/${u.hostname}${p?':'+p:''}`);return SITE=j.id};
 const findLists=async()=>{const sid=await siteId();const j=await G(`/sites/${sid}/lists?$select=id,displayName&$top=999`);for(const l of j.value)for(const [k,v] of Object.entries(LN))if(l.displayName===v)LID[k]=l.id};
@@ -487,13 +492,16 @@ const parseSum=(t,files)=>{const sec=[];let tot='';for(const ln of String(t||'')
 if(/^[■#]/.test(v)){sec.push([v.replace(/^[■#\s]+/,''),[]]);continue}if(!sec.length)sec.push(['요약',[]]);sec[sec.length-1][1].push(v.replace(/^[-•·]\s*/,''))}
 return {files:files||[],sec,tot}};
 const loadAll=async()=>{
-const [a,b]=await Promise.all([rowsOf('self'),rowsOf('peer')]);
+const hrOnly=isHR()&&!isCEO();
+const [a,b0,bH]=await Promise.all([rowsOf('self'),rowsOf('peer'),hrOnly?Promise.resolve([]):opt(()=>rowsOf('peerH'))]);
+const b=b0.filter(r=>!(hrOnly&&r.key.split('|')[2]===HK())).concat(bH);
 for(const x in SELF)delete SELF[x];PEER.length=0;for(const x in RID)delete RID[x];BAD=[];
 const aOk=a.filter(r=>{const k=r.key.split('|')[1];if(S[k]&&!okAuthor(k,r.by)){BAD.push(`자기평가 ${S[k].p} ← 작성자 ${r.by.name||r.by.email}`);return false}return true});
 const bOk=b.filter(r=>{const rk=r.key.split('|')[1];if(S[rk]&&!okAuthor(rk,r.by)){BAD.push(`동료평가 ${S[rk].p} 명의 ← 작성자 ${r.by.name||r.by.email}`);return false}return true});
 for(const r of earliest(aOk)){const k=r.key.split('|')[1];if(S[k]&&okLv(r.d.lv,1)){SELF[k]=r.d.lv;SFILES[k]=r.d.f||[];SAT[k]=r.d.at;RID[r.key]=r.id}}
 for(const r of earliest(bOk)){const [,rk,ek]=r.key.split('|');if(S[rk]&&S[ek]&&okLv(r.d.lv,0)&&okSc(r.d.s)){PEER.push({r:S[rk].p,rk,e:ek,f:r.d.f||'',lv:r.d.lv,ev:r.d.ev||'',s:r.d.s,t:r.d.t||[],c:r.d.c||'',at:r.d.at||0});RID[r.key]=r.id}}
-if(isAdm()){const [c,m]=await Promise.all([rowsOf('ceo'),rowsOf('summ')]);
+if(isAdm()){const [c0,m,cH]=await Promise.all([rowsOf('ceo'),rowsOf('summ'),hrOnly?Promise.resolve([]):opt(()=>rowsOf('ceoH'))]);
+const c=c0.filter(r=>!(hrOnly&&r.key.split('|')[1]===HK())).concat(cH);
 for(const x in CEOE)delete CEOE[x];SUMM={};
 for(const r of latest(c)){const k=r.key.split('|')[1];if(S[k]){CEOE[k]={pg:r.d.pg,op:r.d.op||'',fix:{...(r.d.fix||{})}};RID[r.key]=r.id}}
 for(const r of latest(m)){const k=r.key.split('|')[1];if(S[k]){SUMT[k]=r.d.text||'';RID[r.key]=r.id}}
@@ -552,23 +560,23 @@ const rk=$('prw').value,b=$('pn2');b.disabled=true;$('pb2').disabled=true;$('pe2
 try{b.textContent='저장 중…';await loadAll();
 if(PEER.some(x=>x.rk===rk&&x.e===pCur)){$('pe2').textContent='이미 평가한 동료입니다. 같은 동료는 1회만 평가할 수 있으며, 제출 후에는 수정할 수 없습니다.';return}
 const d={f:freq,lv:[0,1,2,3,4].map(i=>pAns[i]),ev:$('pev').value.trim(),s:[0,1,2,3,4].map(i=>pSc[i]),t:[0,1,2,3,4].map(i=>$('ptx'+i).value.trim()),c:$('pq6').value.trim(),at:Date.now()};
-const key='peer|'+rk+'|'+pCur,it=await putRow('peer',key,d);if(it&&it.id)RID[key]=it.id;
+const key='peer|'+rk+'|'+pCur,it=await putRow(lnOf(key),key,d);if(it&&it.id)RID[key]=it.id;
 PEER.push({r:S[rk].p,rk,e:pCur,...d});sel=pCur;render();
 $('pdh').textContent='제출되었습니다';$('pdl').textContent='평가할 동료가 더 있으면 이어서 진행해 주세요.';peerDone();pgo(3)}
 catch(e){$('pe2').textContent=errMsg(e)}
 finally{b.disabled=false;$('pb2').disabled=false;b.textContent='제출'}};
 $('pre').onclick=()=>{$('pwho').value='';$('pev').value='';$('pq6').value='';freq='';for(const x of $('freq').children)x.setAttribute('aria-pressed','false');pgo(1)};
 /* HR 관리 */
-const drawAdmin=()=>{$('ast').innerHTML=`<table class="stack"><thead><tr><th>이름</th><th>자기평가</th><th>동료평가 작성</th><th>받은 동료평가</th><th>대표자평가</th></tr></thead><tbody>${Object.entries(S).map(([k,v])=>`<tr><td>${esc(v.p)}</td><td>${SELF[k]?`○ ${esc(dmy(SAT[k]))} <button type="button" class="btn sm2" data-del="self|${k}">삭제</button>`:'×'}</td><td>${PEER.filter(x=>x.rk===k).length}명${PEER.some(x=>x.rk===k)?` <button type="button" class="btn sm2" data-pv="${k}">보기</button>`:''}</td><td>${PEER.filter(x=>x.e===k).length}건</td><td>${CEOE[k]?'○':'×'}</td></tr>`).join('')}</tbody></table><div id="apv"></div>${BAD.length?`<div class="err" style="margin-top:12px">작성자와 이름이 맞지 않아 집계에서 제외한 응답 ${BAD.length}건:<br>${BAD.map(esc).join('<br>')}</div>`:''}`};
+const drawAdmin=()=>{$('ast').innerHTML=`<table class="stack"><thead><tr><th>이름</th><th>자기평가</th><th>동료평가 작성</th><th>받은 동료평가</th><th>대표자평가</th></tr></thead><tbody>${Object.entries(S).map(([k,v])=>`<tr><td>${esc(v.p)}</td><td>${SELF[k]?`○ ${esc(dmy(SAT[k]))} <button type="button" class="btn sm2" data-del="self|${k}">삭제</button>`:'×'}</td><td>${PEER.filter(x=>x.rk===k).length}명${PEER.some(x=>x.rk===k)?` <button type="button" class="btn sm2" data-pv="${k}">보기</button>`:''}</td><td>${HIDE(k)?'열람 제한':PEER.filter(x=>x.e===k).length+'건'}</td><td>${HIDE(k)?'열람 제한':CEOE[k]?'○':'×'}</td></tr>`).join('')}</tbody></table><div id="apv"></div>${BAD.length?`<div class="err" style="margin-top:12px">작성자와 이름이 맞지 않아 집계에서 제외한 응답 ${BAD.length}건:<br>${BAD.map(esc).join('<br>')}</div>`:''}`};
 $('ast').addEventListener('click',async e=>{const d=e.target.closest('button[data-del]'),v=e.target.closest('button[data-pv]');
 if(v){const k=v.dataset.pv;$('apv').innerHTML=`<p class="s" style="margin:14px 0 4px"><b>${esc(S[k].p)}</b>님이 작성한 동료평가</p><table><tbody>${PEER.filter(x=>x.rk===k).map(x=>`<tr><td>→ ${esc(S[x.e].p)}</td><td>${esc(dmy(x.at))}</td><td><button type="button" class="btn sm2" data-del="peer|${k}|${x.e}">삭제</button></td></tr>`).join('')}</tbody></table>`;return}
 if(!d)return;const key=d.dataset.del,id=RID[key];if(!id)return;
 if(!d.dataset.ok){d.dataset.ok='1';d.textContent='한 번 더 누르면 삭제';return}
-d.disabled=true;try{await delRow(key.split('|')[0],id);await loadAll()}catch(er){$('aerr').textContent=errMsg(er)}});
+d.disabled=true;try{await delRow(lnOf(key),id);await loadAll()}catch(er){$('aerr').textContent=errMsg(er)}});
 $('arel').onclick=async()=>{$('aerr').textContent='';try{await loadAll()}catch(e){$('aerr').textContent=errMsg(e)}};
 $('atst').onclick=async()=>{const b=$('atst');if(!b.dataset.ok){b.dataset.ok='1';b.textContent='한 번 더 누르면 테스트 응답 삭제';return}
 b.disabled=true;$('aerr').textContent='';let n=0;
-try{for(const [key,id] of Object.entries(RID)){const ks=key.split('|').slice(1);if(ks.some(k=>S[k]&&TEST(k))){await delRow(key.split('|')[0],id);n++}}await loadAll();$('aerr').textContent=`테스트 응답 ${n}건을 삭제했습니다.`}
+try{for(const [key,id] of Object.entries(RID)){const ks=key.split('|').slice(1);if(ks.some(k=>S[k]&&TEST(k))){await delRow(lnOf(key),id);n++}}await loadAll();$('aerr').textContent=`테스트 응답 ${n}건을 삭제했습니다.`}
 catch(e){$('aerr').textContent=errMsg(e)}finally{b.disabled=false;b.dataset.ok='';b.textContent='테스트 응답 모두 삭제'}};
 $('ains').onclick=async()=>{const b=$('ains');b.disabled=true;$('ainm').textContent='만드는 중…';
 try{const sid=await siteId();await findLists();const made=[];
@@ -606,6 +614,7 @@ $('tabs').hidden=false;
 for(const id of ['swho','prw']){const el=$(id);for(const o of [...el.querySelectorAll('option')])if(o.value&&!(o.value===ME||(isHR()&&TEST(o.value))))o.remove();
 for(const g of [...el.querySelectorAll('optgroup')])if(!g.children.length)g.remove();if(ME)el.value=ME;el.disabled=!isHR()}
 if(!isHR()){const pw=$('pwho');for(const o of [...pw.querySelectorAll('option')])if(o.value&&TEST(o.value))o.remove();for(const g of [...pw.querySelectorAll('optgroup')])if(!g.children.length)g.remove()}
+if(isHR()&&!isCEO()){const o=$('cwho').querySelector(`option[value="${HK()}"]`);if(o)o.remove()}
 if(!isHR())for(const id of ['swho','prw']){const lb=document.querySelector(`label[for="${id}"]`);if(lb)lb.textContent='응답자'}
 route();showMsg('불러오는 중…');
 try{await loadAll();showMsg('');peerDone()}catch(e){showMsg(e&&e.code==='nolist'?(isHR()?'저장 목록이 아직 없습니다. [HR 관리]에서 저장 목록을 만들어 주세요.':'평가가 아직 열리지 않았습니다. HR 담당자에게 문의해 주세요.'):errMsg(e).replace('저장하지 못했습니다','불러오지 못했습니다'))}};
@@ -646,7 +655,7 @@ const c=calc(k),miss=c.rows.filter((r,i)=>!cFix[i]).length;
 if(miss){$('ce').textContent=`최종 단계를 정하지 않은 업무가 ${miss}개 있습니다.`;return}
 const rec={pg:v,op:$('cop').value.trim(),fix:{...cFix},at:Date.now()},key='ceo|'+k;
 $('cn').disabled=true;$('cok').textContent='저장 중…';$('ce').textContent='';
-try{const it=await putRow('ceo',key,rec,RID[key]);if(it&&it.id)RID[key]=it.id;CEOE[k]={pg:rec.pg,op:rec.op,fix:rec.fix};sel=k;render();cdraw();$('cok').textContent=S[k].p+' 대표자평가를 저장했습니다.'}
+try{if(HIDE(k))throw new Error('본인 평가는 저장할 수 없습니다');const it=await putRow(lnOf(key),key,rec,RID[key]);if(it&&it.id)RID[key]=it.id;CEOE[k]={pg:rec.pg,op:rec.op,fix:rec.fix};sel=k;render();cdraw();$('cok').textContent=S[k].p+' 대표자평가를 저장했습니다.'}
 catch(e){$('cok').textContent='';$('ce').textContent=errMsg(e)}finally{$('cn').disabled=false}};
 
 /* 종합평가표 */
@@ -654,7 +663,8 @@ let sel='e0',mode='hr';
 const render=()=>{
 $('k1').textContent=Object.keys(S).filter(k=>!TEST(k)).length+'명';$('k2').textContent=Object.keys(SELF).filter(k=>!TEST(k)).length+'명';$('k2s').textContent='17명 중';
 $('k3').textContent=PEER.filter(x=>!TEST(x.e)&&!String(x.r).includes('[선택X]')).length+'건';$('k4').textContent=Object.keys(CEOE).filter(k=>!TEST(k)).length+'명';$('k4s').textContent='17명 중';
-$('pl').innerHTML=Object.entries(S).map(([k,v])=>{const c=calc(k);return `<button data-k="${k}" aria-pressed="${k===sel}"><span class="nm">${v.p}</span><span class="av">${grade(c.tot)}</span><span class="mt">${v.n} · 자기 ${SELF[k]?'○':'×'} · 동료 ${c.ps.length}건 · 대표 ${c.ce?'○':'×'}</span></button>`}).join('');
+$('pl').innerHTML=Object.entries(S).map(([k,v])=>{if(HIDE(k))return `<button data-k="${k}" aria-pressed="${k===sel}"><span class="nm">${v.p}</span><span class="av">-</span><span class="mt">${v.n} · 본인 평가 결과는 대표이사만 열람</span></button>`;const c=calc(k);return `<button data-k="${k}" aria-pressed="${k===sel}"><span class="nm">${v.p}</span><span class="av">${grade(c.tot)}</span><span class="mt">${v.n} · 자기 ${SELF[k]?'○':'×'} · 동료 ${c.ps.length}건 · 대표 ${c.ce?'○':'×'}</span></button>`}).join('');
+if(HIDE(sel)){$('dn').textContent=S[sel].p+' · '+S[sel].n;$('dm').textContent='';$('da').innerHTML='';$('dbody').innerHTML='<div class="blk"><p style="margin:0">HR 담당자 본인에 대한 평가 결과는 대표이사만 열람할 수 있습니다.</p></div>';return}
 const v=S[sel],c=calc(sel),job=JOBS[v.n];
 $('dn').textContent=v.p+' · '+v.n;$('dm').textContent=`${v.dv} · 평가기간 2027.01~2027.12`;
 $('da').innerHTML=c.tot!=null?`${grade(c.tot)}<br><small>종합 ${f1(c.tot)}점</small>`:'<small>평가 진행 중</small>';
@@ -689,7 +699,8 @@ const eT=`<h3>성과 · 종합</h3><table><tr><th>P/G 점수</th><th>성과×70%
 return `<div class="pg">${head}${cT}${dT}${eT}${q6}<div class="ft"><span>씨앤큐메디칼(주) 경영지원</span><span>${CF[kind]}</span></div></div>`};
 $('dlb').disabled=false;$('dlb').textContent='PDF 다운로드';
 $('dlb').onclick=async()=>{
-const kind=$('rk').value,keys=kind==='ceo'?Object.keys(S).filter(k=>!TEST(k)):[sel];
+const kind=$('rk').value,keys=(kind==='ceo'?Object.keys(S).filter(k=>!TEST(k)):[sel]).filter(k=>!HIDE(k));
+if(!keys.length){$('dlm').textContent='HR 담당자 본인에 대한 평가 결과는 대표이사만 열람할 수 있습니다.';return}
 if(!window.html2canvas||!window.jspdf){$('dlm').textContent='PDF 도구를 불러오지 못했습니다. 새로고침 후 다시 시도해 주세요.';return}
 $('dlb').disabled=true;$('dlm').textContent='PDF 만드는 중…';
 try{const rp=$('rp');rp.innerHTML=keys.map(k=>page(k,kind)).join('');await document.fonts.ready;

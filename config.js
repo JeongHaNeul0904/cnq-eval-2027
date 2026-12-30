@@ -16,6 +16,10 @@ window.CNQ_CONFIG = {
   hrEmails: ["hnjeong@cnqmedical.com", "jsky36@cnqmedical.com"],
   ceoEmail: "jmlee@cnqmedical.com",
 
+  // HR 담당자 본인(평가 명단 이름). 이 사람에 대한 동료평가·대표자평가는 별도 목록(평가_동료_HR, 평가_대표_HR)에 저장되며
+  // HR 계정에서는 보이지 않고 대표이사만 열람합니다.
+  hrSelf: "정하늘",
+
   // 로그인 계정의 표시 이름이 평가 명단 이름과 다를 때만 적습니다. 예: "abc@cnqmedical.com": "김승현"
   alias: {
     "jsky36@cnqmedical.com": "정하늘"   // hnjeong@과 동일인(정하늘)의 다른 계정
