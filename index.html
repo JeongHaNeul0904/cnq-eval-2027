@@ -298,6 +298,10 @@ details.pad summary{cursor:pointer;font-weight:700;font-size:19px;min-height:44p
 <div id="afl" class="s" style="margin:8px 0"></div>
 <label class="sr" for="asum">성과 요약</label><textarea id="asum" style="min-height:240px" placeholder="■ 채용&#10;평균 채용 소요기간 23.5일 (목표 21일)&#10;■ 입사자 온보딩&#10;온보딩 절차 준수율 100%&#10;총점 : 본인 자체평가 78.5점"></textarea>
 <div class="nav"><span class="s" id="asok" style="margin:0"></span><button class="btn p" id="asv">요약 저장</button></div>
+<h3 class="sec" style="margin-top:28px">4. 입사일 (역량 요구수준 기준)</h3>
+<p class="s" style="margin:0 0 10px">한 줄에 "이름 입사일"로 적습니다(예: 홍길동 2024.03.02). 평가 기준일 기준 근속으로 요구수준이 정해집니다: <span id="arule"></span>. 입사일은 HR·대표이사만 볼 수 있는 목록에 저장됩니다.</p>
+<label class="sr" for="ahire">입사일</label><textarea id="ahire" style="min-height:200px"></textarea>
+<div class="nav"><span class="s" id="ahok" style="margin:0"></span><button class="btn p" id="ahsv">입사일 저장</button></div>
 </div></div></section>
 
 <!-- 종합평가표 -->
@@ -424,6 +428,13 @@ const Q4="정해진 업무에만 한정하지 않고, 부서와 조직에 필요
 const AX=["근태·성실도","기초역량·업무이해도","문제해결능력","적극성·조직적응도","의사소통능력·팀워크"];
 const LV=["","1 기초","2 독립","3 숙련","4 지도"];
 const REQ=2,MINP=3;
+const RULE=CF0R=>(CF0R&&CF0R.length?CF0R:[[1,2],[3,3],[999,4]]);
+let HIRE={};
+const BASED=()=>{const v=String((window.CNQ_CONFIG||{}).tenureBase||'2026-12-31').replace(/\./g,'-');const [y,m,d]=v.split('-').map(Number);return new Date(y,m-1,d)};
+const pDate=v=>{const m=String(v||'').match(/(\d{4})\D+(\d{1,2})\D+(\d{1,2})/);return m?new Date(+m[1],m[2]-1,+m[3]):null};
+const tenure=k=>{const d=pDate(HIRE[S[k].p]);if(!d)return null;const b=BASED();let mo=(b.getFullYear()-d.getFullYear())*12+(b.getMonth()-d.getMonth());if(b.getDate()<d.getDate())mo--;return Math.max(0,mo)};
+const reqOf=k=>{const mo=tenure(k);if(mo==null)return REQ;const r=RULE((window.CNQ_CONFIG||{}).reqRule);for(const [y,l] of r)if(mo<y*12)return l;return r[r.length-1][1]};
+const tenTxt=k=>{const mo=tenure(k);return mo==null?'입사일 미입력 · 기본 요구수준 적용':`입사 ${HIRE[S[k].p]} · 근속 ${Math.floor(mo/12)}년 ${mo%12}개월`};
 const PEOPLE=[
 ["김승현","생산기술","FACTORY"],["이동은","SCM","FACTORY"],["김용국","물류운영","FACTORY"],["양덕열","물류운영","FACTORY"],["윤성필","구매자재","FACTORY"],["최창성","품질관리","FACTORY"],["안용석","품질관리","FACTORY"],
 ["송영훈","PM","BIZ"],["윤희빈","홍보기획","BIZ"],["최현욱","영업","BIZ"],["박근수","영업","BIZ"],["김도훈","영업","BIZ"],["장수빈","대리점영업","BIZ"],["배민경","영업지원","BIZ"],["정하늘","인사총무","BIZ"],
@@ -506,6 +517,7 @@ if(isAdm()){const [c0,m,cH]=await Promise.all([rowsOf('ceo'),rowsOf('summ'),hrOn
 const c=c0.filter(r=>!(hrOnly&&r.key.split('|')[1]===HK())).concat(cH);
 for(const x in CEOE)delete CEOE[x];SUMM={};
 for(const r of latest(c)){const k=r.key.split('|')[1];if(S[k]){CEOE[k]={pg:r.d.pg,op:r.d.op||'',fix:{...(r.d.fix||{})}};RID[r.key]=r.id}}
+HIRE={};for(const r of latest(m))if(r.key==='cfg|hire'){HIRE=r.d.hire||{};RID[r.key]=r.id}
 for(const r of latest(m)){const k=r.key.split('|')[1];if(S[k]){SUMT[k]=r.d.text||'';RID[r.key]=r.id}}
 for(const k of Object.keys(S))if(SUMT[k]||SFILES[k])SUMM[S[k].p]=parseSum(SUMT[k],SFILES[k])}
 render();if(isHR())drawAdmin()};
@@ -569,7 +581,15 @@ catch(e){$('pe2').textContent=errMsg(e)}
 finally{b.disabled=false;$('pb2').disabled=false;b.textContent='제출'}};
 $('pre').onclick=()=>{$('pwho').value='';$('pev').value='';$('pq6').value='';freq='';for(const x of $('freq').children)x.setAttribute('aria-pressed','false');pgo(1)};
 /* HR 관리 */
-const drawAdmin=()=>{$('ast').innerHTML=`<table class="stack"><thead><tr><th>이름</th><th>자기평가</th><th>동료평가 작성</th><th>받은 동료평가</th><th>대표자평가</th></tr></thead><tbody>${Object.entries(S).map(([k,v])=>`<tr><td>${esc(v.p)}</td><td>${SELF[k]?`○ ${esc(dmy(SAT[k]))} <button type="button" class="btn sm2" data-del="self|${k}">삭제</button>`:'×'}</td><td>${PEER.filter(x=>x.rk===k).length}명${PEER.some(x=>x.rk===k)?` <button type="button" class="btn sm2" data-pv="${k}">보기</button>`:''}</td><td>${HIDE(k)?'열람 제한':PEER.filter(x=>x.e===k).length+'건'}</td><td>${HIDE(k)?'열람 제한':CEOE[k]?'○':'×'}</td></tr>`).join('')}</tbody></table><div id="apv"></div>${BAD.length?`<div class="err" style="margin-top:12px">작성자와 이름이 맞지 않아 집계에서 제외한 응답 ${BAD.length}건:<br>${BAD.map(esc).join('<br>')}</div>`:''}`};
+const ruleTxt=()=>{const r=RULE((window.CNQ_CONFIG||{}).reqRule);let p=0;return r.map(([y,l])=>{const t=y>=999?`${p}년 이상 → ${LV[l]}`:`${p?p+'년 이상 ':''}${y}년 미만 → ${LV[l]}`;p=y;return t}).join(', ')+` (기준일 ${(window.CNQ_CONFIG||{}).tenureBase||'2026-12-31'})`};
+const drawHire=()=>{$('arule').textContent=ruleTxt();if(document.activeElement!==$('ahire'))$('ahire').value=Object.keys(S).filter(k=>!TEST(k)).map(k=>`${S[k].p} ${HIRE[S[k].p]||''}`.trim()).join('\n')};
+$('ahsv').onclick=async()=>{const h={},bad=[];for(const ln of $('ahire').value.split('\n')){const v=ln.trim();if(!v)continue;const m=v.match(/^(\S+)\s+(\d{4}\D+\d{1,2}\D+\d{1,2})/);
+if(!m){if(/\s/.test(v)||Object.values(S).some(x=>x.p===v))bad.push(v);continue}if(!Object.values(S).some(x=>x.p===m[1])){bad.push(v);continue}const d=pDate(m[2]);h[m[1]]=`${d.getFullYear()}.${String(d.getMonth()+1).padStart(2,'0')}.${String(d.getDate()).padStart(2,'0')}`}
+if(bad.length){$('ahok').textContent='확인 필요: '+bad.join(', ');return}
+const b=$('ahsv');b.disabled=true;$('ahok').textContent='저장 중…';
+try{const it=await putRow('summ','cfg|hire',{hire:h,at:Date.now()},RID['cfg|hire']);if(it&&it.id)RID['cfg|hire']=it.id;HIRE=h;render();drawHire();$('ahok').textContent='저장했습니다.'}
+catch(e){$('ahok').textContent=errMsg(e)}finally{b.disabled=false}};
+const drawAdmin=()=>{drawHire();$('ast').innerHTML=`<table class="stack"><thead><tr><th>이름</th><th>자기평가</th><th>동료평가 작성</th><th>받은 동료평가</th><th>대표자평가</th></tr></thead><tbody>${Object.entries(S).map(([k,v])=>`<tr><td>${esc(v.p)}</td><td>${SELF[k]?`○ ${esc(dmy(SAT[k]))} <button type="button" class="btn sm2" data-del="self|${k}">삭제</button>`:'×'}</td><td>${PEER.filter(x=>x.rk===k).length}명${PEER.some(x=>x.rk===k)?` <button type="button" class="btn sm2" data-pv="${k}">보기</button>`:''}</td><td>${HIDE(k)?'열람 제한':PEER.filter(x=>x.e===k).length+'건'}</td><td>${HIDE(k)?'열람 제한':CEOE[k]?'○':'×'}</td></tr>`).join('')}</tbody></table><div id="apv"></div>${BAD.length?`<div class="err" style="margin-top:12px">작성자와 이름이 맞지 않아 집계에서 제외한 응답 ${BAD.length}건:<br>${BAD.map(esc).join('<br>')}</div>`:''}`};
 $('ast').addEventListener('click',async e=>{const d=e.target.closest('button[data-del]'),v=e.target.closest('button[data-pv]');
 if(v){const k=v.dataset.pv;$('apv').innerHTML=`<p class="s" style="margin:14px 0 4px"><b>${esc(S[k].p)}</b>님이 작성한 동료평가</p><table><tbody>${PEER.filter(x=>x.rk===k).map(x=>`<tr><td>→ ${esc(S[x.e].p)}</td><td>${esc(dmy(x.at))}</td><td><button type="button" class="btn sm2" data-del="peer|${k}|${x.e}">삭제</button></td></tr>`).join('')}</tbody></table>`;return}
 if(!d)return;const key=d.dataset.del,id=RID[key];if(!id)return;
@@ -605,6 +625,8 @@ const TR=[["근무시간 중 자리 비울 때 항상 공유합니다.","가끔 
 const OP=["주요 성과 : 연간 목표를 안정적으로 달성함\n개선 과제 : 업무 기록과 공유 체계를 보완할 것","주요 성과 : 신규 업무를 맡아 빠르게 정착시킴\n개선 과제 : 일정 관리와 보고 시점을 앞당길 것","주요 성과 : 부서 간 협업 과제에서 핵심 역할을 수행함\n개선 과제 : 업무 범위 밖 요청에도 적극적으로 대응할 것","주요 성과 : 목표 대비 일부 미달했으나 하반기 개선 추세\n개선 과제 : 기본 업무 숙련도 향상 필요"];
 const SUM=["■ 주요 성과\n- 담당 업무 처리 기간 단축\n- 신규 거래처·프로젝트 대응\n■ 개선 과제\n- 업무 기록 표준화","■ 주요 성과\n- 연간 목표 대비 실적 달성\n- 사내 협업 프로젝트 참여\n■ 개선 과제\n- 일정 관리 고도화"];
 const st={A:[],B:[],C:[],D:[],E:[],F:[]};let n=0;const keys=Object.keys(S).filter(k=>!TEST(k));
+const hire={};keys.forEach(k=>{const d=new Date(2022,0,1+Math.floor(R()*1700));hire[S[k].p]=`${d.getFullYear()}.${String(d.getMonth()+1).padStart(2,'0')}.${String(d.getDate()).padStart(2,'0')}`});
+st.D.push({id:'d0',fields:{Title:'cfg|hire',Data:JSON.stringify({hire,at:1})},createdBy:{user:{displayName:'',email:''}}});
 const add=(l,t,d,by)=>st[l].push({id:'d'+(++n),fields:{Title:t,Data:JSON.stringify(d)},createdBy:{user:{displayName:by,email:''}}});
 for(const ek of keys){const m=2.5+R()*2.3,base=cl(1+(m-2.5)/2.3*2.6,1,4);
 add('A','self|'+ek,{lv:[0,1,2,3,4].map(()=>cl(Math.round(base+0.4+(R()-.5)*1.2),1,4)),f:[{name:`2026_성과정리_${S[ek].p}.pdf`,url:''}],at:1},S[ek].p);
@@ -656,16 +678,16 @@ try{await loadAll();showMsg('');peerDone()}catch(e){showMsg(e&&e.code==='nolist'
 
 /* 계산 */
 const calc=k=>{
-const its=items(k),ps=PEER.filter(x=>x.e===k&&(TEST(k)||!String(x.r).includes('[선택X]'))),sf=SELF[k],ce=CEOE[k];
+const RQ=reqOf(k),its=items(k),ps=PEER.filter(x=>x.e===k&&(TEST(k)||!String(x.r).includes('[선택X]'))),sf=SELF[k],ce=CEOE[k];
 const rows=its.map((it,i)=>{const val=ps.map(x=>x.lv[i]).filter(v=>v>0),pa=val.length>=3?avg(val):null,sv=sf?sf[i]:null;
 const gap=sv!=null&&pa!=null&&Math.abs(sv-pa)>=1,need=pa==null||gap,fx=ce&&ce.fix[i]?ce.fix[i]:null;
 const fin=fx;
-return{name:it[0],sv,pa,n:val.length,gap,need,fx,fin,ok:fin!=null?fin>=REQ:null}});
+return{name:it[0],sv,pa,n:val.length,gap,need,fx,fin,ok:fin!=null?fin>=RQ:null}});
 const q=[0,1,2,3,4].map(i=>ps.length?avg(ps.map(x=>x.s[i])):null);
 const co=ps.length>=MINP?avg(q)/5*100:null,pg=ce?ce.pg:null;
 const tot=co!=null&&pg!=null?pg*0.7+co*0.3:null;
 const fd=rows.filter(r=>r.fin!=null),rate=fd.length?fd.filter(r=>r.ok).length/fd.length*100:null;
-return{rows,ps,q,co,pg,tot,rate,ce}};
+return{rows,ps,q,co,pg,tot,rate,ce,rq:RQ}};
 const grade=t=>t==null?'-':t>=90?'S':t>=80?'A':t>=70?'B':'C';
 
 /* 대표 */
@@ -705,8 +727,8 @@ $('dn').textContent=v.p+' · '+v.n;$('dm').textContent=`${v.dv} · 평가기간 
 $('da').innerHTML=c.tot!=null?`${grade(c.tot)}<br><small>종합 ${f1(c.tot)}점</small>`:'<small>평가 진행 중</small>';
 $('vr').setAttribute('aria-pressed',mode==='hr');$('vc').setAttribute('aria-pressed',mode==='ceo');
 const RP=PEER.filter(x=>!TEST(x.e)&&!String(x.r).includes('[선택X]'));const allQ=[0,1,2,3,4].map(i=>RP.length?avg(RP.map(x=>x.s[i])):0);
-const B=`<div class="blk"><h3><em>B</em>직무 프로파일</h3><p style="margin:0">대응 NCS: <b>${esc(job.ncs)}</b> · 요구수준: 전 업무 ${LV[REQ]}</p></div>`;
-const C=`<div class="blk"><h3><em>C</em>역량수준 (자기 · 동료 · 대표 확정)</h3><table class="stack"><thead><tr><th>업무</th><th>요구</th><th>자기</th><th>동료 평균</th><th>최종</th><th>충족</th></tr></thead><tbody>${c.rows.map(r=>`<tr><td>${esc(r.name)}${r.gap?' <span class="flag">차이 표시</span>':''}</td><td>${REQ}</td><td>${r.sv!=null?r.sv:'-'}</td><td>${r.pa!=null?f1(r.pa)+' ('+r.n+'건)':'– ('+r.n+'건)'}</td><td>${r.fin!=null?r.fin+' (대표 확정)':'확정 대기'}</td><td>${r.ok==null?'-':r.ok?'<span class="ok">▲ 충족</span>':'<span class="no">▼ 미달</span>'}</td></tr>`).join('')}</tbody></table><p style="margin:8px 0 0">요구수준 충족률 <b>${c.rate!=null?f1(c.rate)+'%':'-'}</b></p></div>`;
+const B=`<div class="blk"><h3><em>B</em>직무 프로파일</h3><p style="margin:0">대응 NCS: <b>${esc(job.ncs)}</b> · 요구수준: 전 업무 <b>${LV[c.rq]}</b> <span class="s">(${esc(tenTxt(sel))})</span></p></div>`;
+const C=`<div class="blk"><h3><em>C</em>역량수준 (자기 · 동료 · 대표 확정)</h3><table class="stack"><thead><tr><th>업무</th><th>요구</th><th>자기</th><th>동료 평균</th><th>최종</th><th>충족</th></tr></thead><tbody>${c.rows.map(r=>`<tr><td>${esc(r.name)}${r.gap?' <span class="flag">차이 표시</span>':''}</td><td>${c.rq}</td><td>${r.sv!=null?r.sv:'-'}</td><td>${r.pa!=null?f1(r.pa)+' ('+r.n+'건)':'– ('+r.n+'건)'}</td><td>${r.fin!=null?r.fin+' (대표 확정)':'확정 대기'}</td><td>${r.ok==null?'-':r.ok?'<span class="ok">▲ 충족</span>':'<span class="no">▼ 미달</span>'}</td></tr>`).join('')}</tbody></table><p style="margin:8px 0 0">요구수준 충족률 <b>${c.rate!=null?f1(c.rate)+'%':'-'}</b></p></div>`;
 const bars=c.ps.length?`<div class="rows">${c.q.map((x,i)=>`<div class="row"><div class="lb"><span>Q${i+1} ${AX[i]}</span><strong>${f1(x)}</strong></div><div class="tr"><div class="fi" style="width:${x/5*100}%"></div><div class="mk" style="left:${allQ[i]/5*100}%"></div></div></div>`).join('')}</div><div class="leg"><span><i></i>${esc(v.p)} 평균</span><span><i class="m"></i>전체 평균</span></div>`:'<p class="s" style="margin:0">동료평가 응답이 없습니다.</p>';
 const cm=c.ps.filter(x=>x.c),ev=c.ps.filter(x=>x.ev),tr=[];c.ps.forEach(x=>(x.t||[]).forEach((v,i)=>{if(v)tr.push({r:x.r,q:i,v})}));tr.sort((a,b)=>a.q-b.q);
 const raw=mode==='hr'?`<div class="box lock"><h3>서술 의견 원문 (HR·대표이사만 열람 · 전달 금지)</h3>${cm.length||ev.length||tr.length?`<table class="stack"><thead><tr><th>응답자</th><th>구분</th><th>내용</th></tr></thead><tbody>${cm.map(x=>`<tr><td>${esc(x.r)}</td><td>Q6</td><td>${esc(x.c)}</td></tr>`).join('')}${ev.map(x=>`<tr><td>${esc(x.r)}</td><td>근거 사례</td><td>${esc(x.ev)}</td></tr>`).join('')}${tr.map(x=>`<tr><td>${esc(x.r)}</td><td>Q${x.q+1} ${AX[x.q]} 이유</td><td>${esc(x.v)}</td></tr>`).join('')}</tbody></table>`:'<p class="s" style="margin:0">작성된 의견이 없습니다.</p>'}</div>`
@@ -726,7 +748,7 @@ const KL={ceo:"대표이사 보고용",hr:"HR 원본"};
 const CF={ceo:"대외비 · HR·대표이사 열람",hr:"HR·대표이사 전용 · 외부 전달 금지"};
 const page=(k,kind)=>{const v=S[k],c=calc(k),[y,m,d]=today(),job=JOBS[v.n];
 const head=`<div class="hd"><img src="${LOGO}" alt=""><span class="cf">${CF[kind]}</span></div><h1>2027년 종합평가표</h1><p class="sub">${KL[kind]} · 작성일 ${y}.${m}.${d} · 작성 HR</p><div class="who"><div><b>${esc(v.p)}</b><div style="color:#62626b">${esc(v.n)} · ${esc(job.ncs)}</div></div><div class="av">${grade(c.tot)}<br><small>${c.tot!=null?'종합 '+f1(c.tot)+'점':'진행 중'}</small></div></div>`;
-const cT=`<h3>역량수준 (요구 ${REQ}단계)</h3><table><tr><th>업무</th><th>자기</th><th>동료 평균</th><th>최종</th><th>충족</th></tr>${c.rows.map(r=>`<tr><td>${esc(r.name)}${r.gap?' (차이)':''}</td><td>${r.sv??'-'}</td><td>${r.pa!=null?f1(r.pa)+' ('+r.n+')':'– ('+r.n+')'}</td><td>${r.fin??'대기'}</td><td>${r.ok==null?'-':r.ok?'충족':'미달'}</td></tr>`).join('')}</table>`;
+const cT=`<h3>역량수준 (요구 ${c.rq}단계 · ${esc(tenTxt(k))})</h3><table><tr><th>업무</th><th>자기</th><th>동료 평균</th><th>최종</th><th>충족</th></tr>${c.rows.map(r=>`<tr><td>${esc(r.name)}${r.gap?' (차이)':''}</td><td>${r.sv??'-'}</td><td>${r.pa!=null?f1(r.pa)+' ('+r.n+')':'– ('+r.n+')'}</td><td>${r.fin??'대기'}</td><td>${r.ok==null?'-':r.ok?'충족':'미달'}</td></tr>`).join('')}</table>`;
 const dT=`<h3>협업·태도 (동료 ${c.ps.length}건)</h3><table><tr><th>문항</th><th>평균</th></tr>${AX.map((a,i)=>`<tr><td>Q${i+1} ${a}</td><td>${c.q[i]!=null?f1(c.q[i]):'-'}</td></tr>`).join('')}</table>`;
 const cm=[];c.ps.forEach(x=>{if(x.c)cm.push({r:x.r,k:'Q6',v:x.c});if(x.ev)cm.push({r:x.r,k:'근거',v:x.ev});(x.t||[]).forEach((v,i)=>{if(v)cm.push({r:x.r,k:'Q'+(i+1)+' 이유',v})})});
 const q6=kind==='hr'?`<h3>서술 의견 원문 (응답자 포함)</h3>${cm.length?`<table><tr><th>응답자</th><th>구분</th><th>의견</th></tr>${cm.map(x=>`<tr><td>${esc(x.r)}</td><td>${esc(x.k)}</td><td>${esc(x.v)}</td></tr>`).join('')}</table>`:'<p>작성된 의견 없음</p>'}`:`<h3>서술 의견 (응답자 비공개)</h3>${cm.length?`<ul>${cm.map(x=>`<li>[${esc(x.k)}] ${esc(x.v)}</li>`).join('')}</ul>`:'<p>작성된 의견 없음</p>'}`;
