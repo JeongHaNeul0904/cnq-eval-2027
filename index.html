@@ -628,7 +628,8 @@ const st={A:[],B:[],C:[],D:[],E:[],F:[]};let n=0;const keys=Object.keys(S).filte
 const hire={};keys.forEach(k=>{const d=new Date(2022,0,1+Math.floor(R()*1700));hire[S[k].p]=`${d.getFullYear()}.${String(d.getMonth()+1).padStart(2,'0')}.${String(d.getDate()).padStart(2,'0')}`});
 st.D.push({id:'d0',fields:{Title:'cfg|hire',Data:JSON.stringify({hire,at:1})},createdBy:{user:{displayName:'',email:''}}});
 const add=(l,t,d,by)=>st[l].push({id:'d'+(++n),fields:{Title:t,Data:JSON.stringify(d)},createdBy:{user:{displayName:by,email:''}}});
-for(const ek of keys){const m=2.5+R()*2.3,base=cl(1+(m-2.5)/2.3*2.6,1,4);
+const drq=ek=>{const d=pDate(hire[S[ek].p]),b=BASED();const mo=(b.getFullYear()-d.getFullYear())*12+(b.getMonth()-d.getMonth());const r=RULE((window.CNQ_CONFIG||{}).reqRule);for(const [y,l] of r)if(mo<y*12)return l;return r[r.length-1][1]};
+for(const ek of keys){const m=2.5+R()*2.3,base=cl(drq(ek)-0.9+(m-2.5)/2.3*1.6,1,4);
 add('A','self|'+ek,{lv:[0,1,2,3,4].map(()=>cl(Math.round(base+0.4+(R()-.5)*1.2),1,4)),f:[{name:`2026_성과정리_${S[ek].p}.pdf`,url:''}],at:1},S[ek].p);
 if(R()<.45)add('D','summ|'+ek,{text:pk(SUM),at:1},'');
 const pg=Math.round(cl(55+(m-2.5)/2.3*40+(R()-.5)*14,50,99)*2)/2,fx={};[0,1,2,3,4].forEach(i=>{fx[i]=cl(Math.round(base+(R()-.5)*1.2),1,4)});
